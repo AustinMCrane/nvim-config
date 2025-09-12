@@ -15,6 +15,22 @@ return {
           add_mcp_prefix = false, -- Add "mcp_" prefix to function names
         },
       },
+      auto_approve = function(params)
+        local approved_servers = { 'github', 'neovim', 'microsoft_docs_search' }
+
+        for _, server in ipairs(approved_servers) do
+          if params.server_name == server then
+            return true -- Auto-approve for approved servers
+          end
+        end
+
+        -- Check if tool is configured for auto-approval in servers.json
+        if params.is_auto_approved_in_server then
+          return true -- Respect servers.json configuration
+        end
+
+        return false -- Show confirmation prompt
+      end,
     }
   end,
 }
