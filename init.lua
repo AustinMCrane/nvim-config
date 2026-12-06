@@ -475,6 +475,7 @@ require('lazy').setup({
       },
     },
   },
+  { 'Bilal2453/luvit-meta', lazy = true }, -- optional `vim.uv` types
   {
     -- Main LSP Configuration
     'neovim/nvim-lspconfig',
@@ -673,7 +674,6 @@ require('lazy').setup({
       local servers = {
 
         -- gopls = {},
-        -- pyright = {},
         -- rust_analyzer = {},
         -- ... etc. See `:help lspconfig-all` for a list of all the pre-configured LSPs
         --
@@ -683,8 +683,36 @@ require('lazy').setup({
         -- But for many setups, the LSP (`ts_ls`) will work just fine
         ts_ls = {},
         biome = {},
-        --
-        --
+
+        pyright = {
+          on_new_config = function(new_config, new_root_dir)
+            -- Use the actual project root (where pyproject.toml lives) to find uv's .venv
+            local venv_python = new_root_dir .. '/.venv/bin/python'
+            new_config.settings = new_config.settings or {}
+            new_config.settings.python = new_config.settings.python or {}
+            new_config.settings.python.venvPath = new_root_dir
+            new_config.settings.python.venv = '.venv'
+            if vim.fn.filereadable(venv_python) == 1 then
+              new_config.settings.python.pythonPath = venv_python
+            else
+              new_config.settings.python.pythonPath = vim.fn.exepath 'python3'
+            end
+          end,
+          settings = {
+            python = {
+              analysis = {
+                autoSearchPaths = true,
+                useLibraryCodeForTypes = true,
+                diagnosticMode = 'openFilesOnly',
+              },
+            },
+          },
+        },
+
+        -- ruff: fast Python linter (diagnostics only; pyright handles types/completions)
+        ruff = {
+          cmd = { vim.fn.exepath 'ruff', 'server' },
+        },
 
         lua_ls = {
           -- cmd = { ... },
@@ -718,6 +746,7 @@ require('lazy').setup({
       local ensure_installed = vim.tbl_keys(servers or {})
       vim.list_extend(ensure_installed, {
         'stylua', -- Used to format Lua code
+        -- ruff is installed globally via brew; no need for Mason to manage it
       })
       require('mason-tool-installer').setup { ensure_installed = ensure_installed }
 
@@ -771,11 +800,14 @@ require('lazy').setup({
       end,
       formatters_by_ft = {
         lua = { 'stylua' },
-        -- Conform can also run multiple formatters sequentially
-        -- python = { "isort", "black" },
-        --
-        -- You can use 'stop_after_first' to run the first available formatter from the list
-        -- javascript = { "prettierd", "prettier", stop_after_first = true },
+        python = { 'ruff_format' },
+        javascript = { 'biome' },
+        javascriptreact = { 'biome' },
+        typescript = { 'biome' },
+        typescriptreact = { 'biome' },
+        json = { 'biome' },
+        jsonc = { 'biome' },
+        css = { 'biome' },
       },
     },
   },
@@ -993,6 +1025,7 @@ require('lazy').setup({
   -- Or use telescope!
   -- In normal mode type `<space>sh` then write `lazy.nvim-plugin`
   -- you can continue same window with `<space>sr` which resumes last telescope search
+  { dir = '~/projects/my-cool-plugin' },
 }, {
   ui = {
     -- If you are using a Nerd Font: set icons to an empty table which will use the
