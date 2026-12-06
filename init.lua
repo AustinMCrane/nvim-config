@@ -689,6 +689,7 @@ require('lazy').setup({
         'cmake-language-server',
         'clang-format',
         'codelldb',
+        'tree-sitter-cli', -- nvim-treesitter (main branch) needs it to build parsers
       })
 
       require('mason-tool-installer').setup { ensure_installed = ensure_installed }
