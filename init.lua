@@ -93,6 +93,42 @@ vim.g.maplocalleader = ' '
 -- Set to true if you have a Nerd Font installed and selected in the terminal
 vim.g.have_nerd_font = true
 
+-- Mason's pip packages (clang-format, cmake-language-server, ...) run `pythonX -m venv`.
+-- uv's ~/.local/bin/python3* symlinks can't create venvs: the venv's `home` becomes
+-- ~/.local/bin, the stdlib isn't found there, and ensurepip fails. Inside Neovim, shadow
+-- those names with tiny wrapper scripts that exec the real uv binary, so venvs work.
+do
+  local shim_dir = vim.fn.stdpath 'data' .. '/python-shim'
+  local names = { 'python3', 'python' }
+  for minor = 8, 14 do
+    names[#names + 1] = 'python3.' .. minor
+  end
+  local added = false
+  for _, name in ipairs(names) do
+    local exe = vim.fn.exepath(name)
+    if exe:find('/.local/bin/', 1, true) then
+      local real = vim.uv.fs_realpath(exe)
+      if real and real ~= exe then
+        local shim = shim_dir .. '/' .. name
+        local body = '#!/bin/sh\nexec "' .. real .. '" "$@"\n'
+        local f = io.open(shim, 'r')
+        local cur = f and f:read '*a'
+        if f then f:close() end
+        if cur ~= body then
+          vim.fn.mkdir(shim_dir, 'p')
+          pcall(vim.uv.fs_unlink, shim)
+          vim.fn.writefile(vim.split(body, '\n', { trimempty = true }), shim)
+          vim.uv.fs_chmod(shim, tonumber('755', 8))
+        end
+        added = true
+      end
+    end
+  end
+  if added then
+    vim.env.PATH = shim_dir .. ':' .. vim.env.PATH
+  end
+end
+
 -- [[ Setting options ]]
 -- See `:help vim.o`
 -- NOTE: You can change these options as you wish!
